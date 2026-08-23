@@ -1,0 +1,46 @@
+{
+  "name": "@flosrn/pi-context7",
+  "version": "2.0.1",
+  "private": false,
+  "description": "Context7 docs for the Pi coding agent. Credentials via Proton Pass.",
+  "homepage": "https://github.com/flosrn/pi-context7",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/flosrn/pi-context7.git"
+  },
+  "bugs": {
+    "url": "https://github.com/flosrn/pi-context7/issues"
+  },
+  "license": "MIT",
+  "author": "Jeremy Combs",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "files": [
+    "index.ts",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "keywords": [
+    "pi-package",
+    "context7",
+    "documentation"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "image": "https://raw.githubusercontent.com/jmcombs/pi-extensions/main/assets/context7/preview.png"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@flosrn/pi-proton-pass": "github:flosrn/pi-proton-pass#3fb29d2"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  }
+}

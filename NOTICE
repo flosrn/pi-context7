@@ -1,0 +1,9 @@
+This repository is a fork of:
+
+  @jmcombs/pi-context7
+  https://github.com/jmcombs/pi-extensions/tree/main/packages/context7
+  Copyright (c) 2025 Jeremy Combs
+  Licensed under the MIT License (see LICENSE)
+
+The credential backend is replaced: `@jmcombs/pi-1password` →
+`@flosrn/pi-proton-pass`.
