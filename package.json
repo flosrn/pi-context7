@@ -37,7 +37,7 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "@flosrn/pi-proton-pass": "github:flosrn/pi-proton-pass#3fb29d2"
+    "@flosrn/pi-proton-pass": "github:flosrn/pi-proton-pass#292a3e2"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
