@@ -1,8 +1,8 @@
 {
   "name": "@flosrn/pi-context7",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "private": false,
-  "description": "Context7 docs for the Pi coding agent. Credentials via Proton Pass.",
+  "description": "Context7 docs for the Pi coding agent. Key from CONTEXT7_API_KEY; a tool call never prompts.",
   "homepage": "https://github.com/flosrn/pi-context7",
   "repository": {
     "type": "git",
@@ -35,9 +35,6 @@
   },
   "engines": {
     "node": ">=22.0.0"
-  },
-  "dependencies": {
-    "@flosrn/pi-proton-pass": "github:flosrn/pi-proton-pass#292a3e2"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

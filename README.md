@@ -1,27 +1,20 @@
 # @flosrn/pi-context7
 
-Context7 docs for the Pi / OMP coding agent. API key lives in Proton Pass.
+Context7 docs for the Pi / OMP coding agent: `context7_search` and `context7_get_docs`.
 
-Fork of [`@jmcombs/pi-context7`](https://github.com/jmcombs/pi-extensions/tree/main/packages/context7). Credentials go through [`@flosrn/pi-proton-pass`](https://github.com/flosrn/pi-proton-pass) instead of 1Password.
+Fork of [`@jmcombs/pi-context7`](https://github.com/jmcombs/pi-extensions/tree/main/packages/context7).
 
 ## Install
 
 ```bash
-omp plugin uninstall @jmcombs/pi-context7
 omp plugin install github:flosrn/pi-context7
 ```
 
-Needs `pass-cli` logged in (`pass-cli info`).
+## Key
 
-## Setup
+The tools read `CONTEXT7_API_KEY` from the agent process environment. OMP loads `~/.omp/agent/.env` when a session starts, so put the key there. A new or changed key reaches new sessions only.
 
-```
-/context7_setup
-```
-
-Opens the Proton Pass vault picker, or a masked paste if `pass-cli` has no session. Stores a `!pass read 'pass://…'` entry in `auth.json`. The model never sees the key.
-
-`context7_search` / `context7_get_docs` call `resolveSecret("context7")` on every use.
+A tool call never prompts for the key. When the key is missing or rejected, the tool returns an error at once. A prompt inside an agent's tool call would block an unattended session until someone answered it.
 
 ## License
 

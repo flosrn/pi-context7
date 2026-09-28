@@ -5,5 +5,5 @@ This repository is a fork of:
   Copyright (c) 2025 Jeremy Combs
   Licensed under the MIT License (see LICENSE)
 
-The credential backend is replaced: `@jmcombs/pi-1password` →
-`@flosrn/pi-proton-pass`.
+The credential backend is replaced: `@jmcombs/pi-1password` → the
+`CONTEXT7_API_KEY` environment variable, and the key prompt is removed.

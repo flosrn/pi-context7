@@ -1,17 +1,16 @@
 /**
  * @flosrn/pi-context7 — Context7 docs for the Pi coding agent.
  *
- * Registers `context7_search` and `context7_get_docs`. Credentials go through
- * `@flosrn/pi-proton-pass` (`resolveSecret` / `onboardSecret`).
+ * Registers `context7_search` and `context7_get_docs`. The API key is
+ * `CONTEXT7_API_KEY` in the agent process environment — OMP loads it from
+ * `~/.omp/agent/.env` at start — and nothing else.
  *
- * 1. `resolveSecret("context7")` reads auth.json and resolves a
- *    `!pass read 'pass://…'` reference (or a literal) in the host process.
- * 2. On a miss, `onboardSecret` opens the Proton Pass picker (or masked paste).
- * 3. `/context7_setup` runs the same flow on demand.
+ * A tool call never prompts. A key prompt inside an agent's tool call blocks
+ * the session until a human answers it, and an unattended pane has nobody to
+ * answer: a missing or rejected key is returned as a tool error at once.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { onboardSecret, resolveSecret } from "@flosrn/pi-proton-pass";
 import { type Static, Type } from "typebox";
 
 const CONTEXT7_API_BASE = "https://context7.com/api/v2";
@@ -69,6 +68,51 @@ export type Context7GetDocsInput = Static<typeof context7GetDocsSchema>;
 
 // -- Helpers
 
+type ToolResult = {
+  content: { type: "text"; text: string }[];
+  details: Record<string, unknown>;
+};
+
+const KEY_SOURCE =
+  "OMP reads CONTEXT7_API_KEY from ~/.omp/agent/.env when a session starts, so a key added or changed there reaches new sessions only.";
+
+function apiKey(): string | undefined {
+  const key = process.env.CONTEXT7_API_KEY?.trim();
+  return key ? key : undefined;
+}
+
+function missingKey(): ToolResult {
+  return {
+    content: [{ type: "text", text: `Context7 unavailable: CONTEXT7_API_KEY is not set in this session. ${KEY_SOURCE}` }],
+    details: { error: "missing_api_key" },
+  };
+}
+
+async function apiError(response: Response): Promise<ToolResult> {
+  if (response.status === 401) {
+    return {
+      content: [{ type: "text", text: `Context7 API error: 401 Unauthorized. CONTEXT7_API_KEY was rejected. ${KEY_SOURCE}` }],
+      details: { status: 401 },
+    };
+  }
+  if (response.status === 429) {
+    return {
+      content: [
+        {
+          type: "text",
+          text: "Context7 API error: 429 Too Many Requests. You are being rate limited — please wait a moment and try again.",
+        },
+      ],
+      details: { status: 429 },
+    };
+  }
+  const errorText = await response.text();
+  return {
+    content: [{ type: "text", text: `Context7 API error: ${String(response.status)} ${response.statusText}\n${errorText}` }],
+    details: { status: response.status, body: errorText },
+  };
+}
+
 function formatDocs(data: Context7DocsResponse, query: string): string {
   const { codeSnippets = [], infoSnippets = [] } = data;
 
@@ -110,15 +154,6 @@ function formatDocs(data: Context7DocsResponse, query: string): string {
 // -- Extension factory
 
 export default function (pi: ExtensionAPI): void {
-  // -- /context7_setup (user-facing command)
-  pi.registerCommand("context7_setup", {
-    description: "Set up or update your Context7 API key (never shown to the agent).",
-    handler: async (_args, ctx) => {
-      const result = await onboardSecret(ctx, { name: "context7", label: "Context7" });
-      ctx.ui.notify(result.message, result.ok ? "info" : "warning");
-    },
-  });
-
   // -- context7_search
   pi.registerTool({
     name: "context7_search",
@@ -128,25 +163,9 @@ export default function (pi: ExtensionAPI): void {
       "Call this when the user needs up-to-date documentation, code examples, configuration guidance, or implementation details for something like Supabase, React, Rust, Tailwind, Prisma, or any other programming language, framework, or library. " +
       "Always prefer this tool over general web search when you need accurate, version-aware information for coding or development tasks.",
     parameters: context7SearchSchema,
-    async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-      let apiKey = await resolveSecret("context7");
-      if (!apiKey) {
-        const r = await onboardSecret(ctx, { name: "context7", label: "Context7" });
-        if (r.ok) {
-          apiKey = await resolveSecret("context7");
-        }
-      }
-      if (!apiKey) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: "Search cancelled: no Context7 API key provided.",
-            },
-          ],
-          details: { error: "missing_api_key" },
-        };
-      }
+    async execute(_toolCallId, params, signal) {
+      const key = apiKey();
+      if (!key) return missingKey();
 
       try {
         const url = new URL("/api/v2/libs/search", CONTEXT7_API_BASE);
@@ -157,54 +176,9 @@ export default function (pi: ExtensionAPI): void {
 
         const response = await fetch(url.toString(), {
           signal,
-          headers: { Authorization: `Bearer ${apiKey}` },
+          headers: { Authorization: `Bearer ${key}` },
         });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return {
-              content: [
-                {
-                  type: "text",
-                  text:
-                    "Context7 API error: 401 Unauthorized. Your Context7 API key " +
-                    "may be missing or invalid. Run /context7_setup to configure it.",
-                },
-              ],
-              details: { status: 401 },
-            };
-          }
-          if (response.status === 429) {
-            return {
-              content: [
-                {
-                  type: "text",
-                  text:
-                    "Context7 API error: 429 Too Many Requests. You are being rate " +
-                    "limited — please wait a moment and try again.",
-                },
-              ],
-              details: { status: 429 },
-            };
-          }
-
-          const errorText = await response.text();
-          return {
-            content: [
-              {
-                type: "text",
-                text:
-                  "Context7 API error: " +
-                  String(response.status) +
-                  " " +
-                  response.statusText +
-                  "\n" +
-                  errorText,
-              },
-            ],
-            details: { status: response.status, body: errorText },
-          };
-        }
+        if (!response.ok) return apiError(response);
 
         const data = (await response.json()) as Context7SearchResponse;
         const libs = data.results ?? [];
@@ -263,25 +237,9 @@ export default function (pi: ExtensionAPI): void {
       "Call this when the user needs implementation details, code snippets, configuration examples, best practices, or answers to technical questions about a specific language, framework, or library. " +
       "You should usually call context7_search first to obtain the correct Library ID. Prefer this tool when you need reliable, current technical documentation rather than general explanations.",
     parameters: context7GetDocsSchema,
-    async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-      let apiKey = await resolveSecret("context7");
-      if (!apiKey) {
-        const r = await onboardSecret(ctx, { name: "context7", label: "Context7" });
-        if (r.ok) {
-          apiKey = await resolveSecret("context7");
-        }
-      }
-      if (!apiKey) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: "Documentation retrieval cancelled: no Context7 API key provided.",
-            },
-          ],
-          details: { error: "missing_api_key" },
-        };
-      }
+    async execute(_toolCallId, params, signal) {
+      const key = apiKey();
+      if (!key) return missingKey();
 
       try {
         const url = new URL("/api/v2/context", CONTEXT7_API_BASE);
@@ -291,54 +249,9 @@ export default function (pi: ExtensionAPI): void {
 
         const response = await fetch(url.toString(), {
           signal,
-          headers: { Authorization: `Bearer ${apiKey}` },
+          headers: { Authorization: `Bearer ${key}` },
         });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return {
-              content: [
-                {
-                  type: "text",
-                  text:
-                    "Context7 API error: 401 Unauthorized. Your Context7 API key " +
-                    "may be missing or invalid. Run /context7_setup to configure it.",
-                },
-              ],
-              details: { status: 401 },
-            };
-          }
-          if (response.status === 429) {
-            return {
-              content: [
-                {
-                  type: "text",
-                  text:
-                    "Context7 API error: 429 Too Many Requests. You are being rate " +
-                    "limited — please wait a moment and try again.",
-                },
-              ],
-              details: { status: 429 },
-            };
-          }
-
-          const errorText = await response.text();
-          return {
-            content: [
-              {
-                type: "text",
-                text:
-                  "Context7 API error: " +
-                  String(response.status) +
-                  " " +
-                  response.statusText +
-                  "\n" +
-                  errorText,
-              },
-            ],
-            details: { status: response.status, body: errorText },
-          };
-        }
+        if (!response.ok) return apiError(response);
 
         const data = (await response.json()) as Context7DocsResponse;
         return {
